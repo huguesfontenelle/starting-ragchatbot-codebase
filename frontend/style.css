@@ -111,6 +111,24 @@ header h1 {
     margin-bottom: 0;
 }
 
+.new-chat-btn {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: var(--primary-color);
+    color: var(--text-primary);
+    border: none;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.new-chat-btn:hover {
+    background: var(--primary-hover);
+}
+
 /* Main Chat Area */
 .chat-main {
     flex: 1;
@@ -243,6 +261,15 @@ header h1 {
 .sources-content {
     padding: 0 0.5rem 0.25rem 1.5rem;
     color: var(--text-secondary);
+}
+
+.sources-content a {
+    color: var(--text-primary);
+    text-decoration: underline;
+}
+
+.sources-content a:hover {
+    color: white;
 }
 
 /* Markdown formatting styles */
