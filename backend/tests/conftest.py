@@ -1,7 +1,8 @@
-import sys
 import os
+import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+
 import pytest
 
 # Add backend/ to sys.path so bare imports (e.g. `from vector_store import ...`) work
@@ -11,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 @pytest.fixture
 def mock_vector_store():
     from vector_store import VectorStore
+
     return MagicMock(spec=VectorStore)
 
 

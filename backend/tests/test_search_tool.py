@@ -1,6 +1,6 @@
-import pytest
 from unittest.mock import MagicMock, call
 
+import pytest
 from search_tools import CourseSearchTool
 from vector_store import SearchResults
 

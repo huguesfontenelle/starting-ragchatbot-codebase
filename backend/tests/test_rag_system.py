@@ -1,19 +1,22 @@
-import pytest
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, call, patch
 
+import pytest
 
 # ---------------------------------------------------------------------------
 # Fixture: full RAGSystem with all external deps patched
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def rag_setup(mock_config):
-    with patch("rag_system.VectorStore"), \
-         patch("rag_system.DocumentProcessor"), \
-         patch("rag_system.AIGenerator") as MockAIGenerator, \
-         patch("rag_system.SessionManager") as MockSessionManager, \
-         patch("rag_system.ToolManager") as MockToolManager, \
-         patch("rag_system.CourseSearchTool"):
+    with (
+        patch("rag_system.VectorStore"),
+        patch("rag_system.DocumentProcessor"),
+        patch("rag_system.AIGenerator") as MockAIGenerator,
+        patch("rag_system.SessionManager") as MockSessionManager,
+        patch("rag_system.ToolManager") as MockToolManager,
+        patch("rag_system.CourseSearchTool"),
+    ):
 
         # Configure ai_generator mock instance
         mock_ai = MagicMock()
@@ -32,6 +35,7 @@ def rag_setup(mock_config):
         MockToolManager.return_value = mock_tm
 
         from rag_system import RAGSystem
+
         system = RAGSystem(mock_config)
 
         yield system, mock_ai, mock_sm, mock_tm
@@ -40,6 +44,7 @@ def rag_setup(mock_config):
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 class TestRAGSystemQuery:
 
@@ -84,6 +89,8 @@ class TestRAGSystemQuery:
 
     def test_query_sources_come_from_tool_manager(self, rag_setup):
         system, _, _, mock_tm = rag_setup
-        mock_tm.get_last_sources.return_value = [{"label": "Course A", "url": "http://a.com"}]
+        mock_tm.get_last_sources.return_value = [
+            {"label": "Course A", "url": "http://a.com"}
+        ]
         _, sources = system.query("what is Python?")
         assert sources == [{"label": "Course A", "url": "http://a.com"}]
