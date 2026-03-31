@@ -98,15 +98,20 @@ class TestToolUseFlow:
             for c in all_content
         )
 
-    def test_second_call_has_no_tools(self, generator, mock_anthropic_client, mock_tool_manager):
+    def test_final_call_after_two_rounds_has_no_tools(self, generator, mock_anthropic_client, mock_tool_manager):
         mock_anthropic_client.messages.create.side_effect = [
-            make_tool_use_response(),
+            make_tool_use_response(tool_id="tu_1"),
+            make_tool_use_response(tool_id="tu_2"),
             make_text_response("Final"),
         ]
         generator.generate_response("test query", tools=[{}], tool_manager=mock_tool_manager)
 
+        # Third call (index 2) must have no tools
+        third_call_kwargs = mock_anthropic_client.messages.create.call_args_list[2][1]
+        assert "tools" not in third_call_kwargs
+        # Second call (index 1) must have tools so Claude can chain
         second_call_kwargs = mock_anthropic_client.messages.create.call_args_list[1][1]
-        assert "tools" not in second_call_kwargs
+        assert "tools" in second_call_kwargs
 
     def test_conversation_history_in_system(self, generator, mock_anthropic_client):
         mock_anthropic_client.messages.create.return_value = make_text_response()
@@ -117,9 +122,7 @@ class TestToolUseFlow:
         assert history in call_kwargs["system"]
 
     def test_no_tool_execution_without_tool_manager(self, generator, mock_anthropic_client):
-        """Bug: when stop_reason=tool_use but tool_manager=None, code falls through to
-        response.content[0].text — which raises AttributeError on a tool_use block."""
-        # Create a content block that has no .text attribute (tool_use blocks don't)
+        """When stop_reason=tool_use but tool_manager=None, return '' gracefully."""
         tool_use_block = MagicMock(spec=["type", "name", "input", "id"])
         tool_use_block.type = "tool_use"
 
@@ -128,5 +131,49 @@ class TestToolUseFlow:
         response.content = [tool_use_block]
         mock_anthropic_client.messages.create.return_value = response
 
-        with pytest.raises(AttributeError):
-            generator.generate_response("test query", tool_manager=None)
+        result = generator.generate_response("test query", tool_manager=None)
+        assert isinstance(result, str)
+
+    def test_two_rounds_executes_tools_twice(self, generator, mock_anthropic_client, mock_tool_manager):
+        mock_anthropic_client.messages.create.side_effect = [
+            make_tool_use_response(tool_id="tu_1"),
+            make_tool_use_response(tool_id="tu_2"),
+            make_text_response("Done"),
+        ]
+        result = generator.generate_response("test query", tools=[{}], tool_manager=mock_tool_manager)
+
+        assert mock_tool_manager.execute_tool.call_count == 2
+        assert result == "Done"
+        assert mock_anthropic_client.messages.create.call_count == 3
+
+    def test_intermediate_call_includes_tools(self, generator, mock_anthropic_client, mock_tool_manager):
+        mock_anthropic_client.messages.create.side_effect = [
+            make_tool_use_response(tool_id="tu_1"),
+            make_tool_use_response(tool_id="tu_2"),
+            make_text_response("Done"),
+        ]
+        generator.generate_response("test query", tools=[{}], tool_manager=mock_tool_manager)
+
+        second_call_kwargs = mock_anthropic_client.messages.create.call_args_list[1][1]
+        assert "tools" in second_call_kwargs
+
+    def test_max_two_rounds_not_exceeded(self, generator, mock_anthropic_client, mock_tool_manager):
+        # Returns tool_use indefinitely, then a text response
+        mock_anthropic_client.messages.create.side_effect = (
+            [make_tool_use_response(tool_id=f"tu_{i}") for i in range(6)]
+            + [make_text_response("Done")]
+        )
+        result = generator.generate_response("test query", tools=[{}], tool_manager=mock_tool_manager)
+
+        # initial call + 1 intermediate (with tools) + 1 final (no tools) = 3 total
+        assert mock_anthropic_client.messages.create.call_count == 3
+
+    def test_tool_execution_error_returns_gracefully(self, generator, mock_anthropic_client, mock_tool_manager):
+        mock_tool_manager.execute_tool.side_effect = Exception("DB unavailable")
+        mock_anthropic_client.messages.create.side_effect = [
+            make_tool_use_response(),
+            make_text_response("Recovered"),
+        ]
+        result = generator.generate_response("test query", tools=[{}], tool_manager=mock_tool_manager)
+
+        assert isinstance(result, str)
