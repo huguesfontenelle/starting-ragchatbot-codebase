@@ -15,11 +15,58 @@ document.addEventListener('DOMContentLoaded', () => {
     sendButton = document.getElementById('sendButton');
     totalCourses = document.getElementById('totalCourses');
     courseTitles = document.getElementById('courseTitles');
-    
+
+    initTheme();
     setupEventListeners();
     createNewSession();
     loadCourseStats();
 });
+
+// Theme Toggle
+function initTheme() {
+    const root = document.documentElement;
+    const btn = document.getElementById('themeToggle');
+
+    // Restore saved preference (default: dark)
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        root.setAttribute('data-theme', 'light');
+    }
+    syncToggleState(btn, saved === 'light');
+
+    btn.addEventListener('click', () => {
+        const isLight = root.getAttribute('data-theme') === 'light';
+
+        // Enable transitions only for the duration of the switch
+        root.classList.add('theme-transitioning');
+
+        if (isLight) {
+            root.removeAttribute('data-theme');
+            localStorage.setItem('theme', 'dark');
+        } else {
+            root.setAttribute('data-theme', 'light');
+            localStorage.setItem('theme', 'light');
+        }
+
+        syncToggleState(btn, !isLight);
+
+        // Remove the class once all transitions have finished (300 ms)
+        const onEnd = () => {
+            root.classList.remove('theme-transitioning');
+            root.removeEventListener('transitionend', onEnd);
+        };
+        root.addEventListener('transitionend', onEnd);
+
+        // Fallback in case transitionend never fires (e.g. reduced-motion)
+        setTimeout(() => root.classList.remove('theme-transitioning'), 350);
+    });
+}
+
+function syncToggleState(btn, isLight) {
+    btn.setAttribute('aria-pressed', String(isLight));
+    btn.title = isLight ? 'Switch to dark theme' : 'Switch to light theme';
+    btn.setAttribute('aria-label', btn.title);
+}
 
 // Event Listeners
 function setupEventListeners() {
